@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=NetPanel
+GenericName=Ovládací panel pro Linux
+GenericName[en]=System control panel
+Comment=Síť, disky, sdílení, DLNA, software a Paint.NET
+Comment[en]=Network, disks, sharing, DLNA, software and Paint.NET
+Exec=netpanel
+Icon=netpanel
+Terminal=false
+StartupNotify=true
+Categories=System;Settings;Network;
+Keywords=síť;network;wifi;samba;fstab;dlna;wine;paint.net;mesa;ffmpeg;

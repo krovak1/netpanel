@@ -1,0 +1,19 @@
+# Maintainer: Marek Chromý
+pkgname=netpanel
+pkgver=1.2.0
+pkgrel=1
+pkgdesc="Ovládací panel pro Linux: síť, disky, Samba, DLNA, software"
+url='https://github.com/krovak1/netpanel'
+arch=('any')
+license=('MIT')
+depends=('python' 'python-pyqt6' 'networkmanager' 'polkit')
+optdepends=('cifs-utils: síťové složky' 'smbclient: hledání sdílených složek' 'avahi: hledání zařízení v síti')
+source=('netpanel.py' 'netpanel.desktop' 'netpanel.svg')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+package() {
+  install -Dm755 netpanel.py "$pkgdir/usr/share/netpanel/netpanel.py"
+  printf '#!/bin/sh\nexec python3 /usr/share/netpanel/netpanel.py "$@"\n' > netpanel
+  install -Dm755 netpanel "$pkgdir/usr/bin/netpanel"
+  install -Dm644 netpanel.desktop "$pkgdir/usr/share/applications/netpanel.desktop"
+  install -Dm644 netpanel.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/netpanel.svg"
+}
