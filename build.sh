@@ -26,7 +26,7 @@ Version: $VER
 Section: utils
 Priority: optional
 Architecture: all
-Depends: python3 (>= 3.9), python3-pyqt6, network-manager, pkexec | policykit-1
+Depends: python3 (>= 3.9), python3-pyqt6, python3-pyqt6.qtsvg, network-manager, pkexec | policykit-1
 Recommends: cifs-utils, smbclient, avahi-utils, hicolor-icon-theme
 Maintainer: Marek Chromý <marekchromy@seznam.cz>
 Homepage: https://github.com/krovak1/netpanel

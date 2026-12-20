@@ -1,6 +1,6 @@
 # Maintainer: Marek Chromý
 pkgname=netpanel
-pkgver=1.2.0
+pkgver=2.0.0
 pkgrel=1
 pkgdesc="Ovládací panel pro Linux: síť, disky, Samba, DLNA, software"
 url='https://github.com/krovak1/netpanel'

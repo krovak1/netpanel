@@ -534,7 +534,7 @@ s_steam() {
 """,
 "mesa": r"""
 s_mesa() {
-  pm_install mesa-va-drivers mesa-vdpau-drivers libva-utils vainfo || return 1
+  pm_install mesa-va-drivers mesa-vdpau-drivers vainfo || return 1
   pm_install mesa-va-drivers:i386 mesa-vdpau-drivers:i386 || echo "(32bit přeskočeno – nevadí)"
   return 0
 }
@@ -1887,63 +1887,192 @@ def safe_name(text, default="Disk"):
     return n or default
 
 # ================================================================== GUI ====
-LIGHT = dict(bg="#f2f4f8", card="#ffffff", text="#1b2430", muted="#697586", border="#dce2ea", accent="#3c6eb4",
-             accent2="#2f5a96", sb="#14202e", sbtext="#c9d4e2", sbsel="#22344a", good="#2e9d5b", warn="#d98c1f",
-             bad="#d64545", tx="#2e9d5b")
-DARK = dict(bg="#11171e", card="#1b232d", text="#e6ebf1", muted="#8f9cab", border="#2a3441", accent="#5b9bd5",
-            accent2="#4a88c0", sb="#0c1218", sbtext="#c9d4e2", sbsel="#1e2e42", good="#47c07b", warn="#e3a23a",
-            bad="#ef6a6a", tx="#47c07b")
+THEMES = {
+    "dark": dict(bg="#0d1014", side="#11151a", surface="#161b21", surface2="#1c222a", hover="#232a33",
+                 border="#262d36", text="#e8ebf0", muted="#8a94a3", accent="#14b8a6", accent2="#0ea5e9",
+                 ok="#22c55e", warn="#f59e0b", danger="#ef4444"),
+    "light": dict(bg="#f3f5f8", side="#ffffff", surface="#ffffff", surface2="#f0f3f6", hover="#e8edf2",
+                  border="#dde3ea", text="#141a22", muted="#5f6b7a", accent="#0d9488", accent2="#0284c7",
+                  ok="#16a34a", warn="#d97706", danger="#dc2626"),
+    "mussel": dict(bg="#f4f2f8", side="#ece9f4", surface="#ffffff", surface2="#f4f1f9", hover="#e8e3f2",
+                   border="#ddd7e8", text="#1c1e35", muted="#6a6782", accent="#3d4a8f", accent2="#7b5aa6",
+                   ok="#17876a", warn="#c07812", danger="#c0334f"),
+}
+NAV_COLORS = {"dash": "#14b8a6", "sw": "#f59e0b", "net": "#3b82f6", "devices": "#a855f7", "stats": "#22c55e",
+              "wiz": "#ec4899", "samba": "#eab308", "fstab": "#06b6d4", "dlna": "#ef4444"}
+THEME_NAMES = {"dark": "Tmavý", "light": "Světlý", "mussel": "Mušle"}
+THEME_CFG = DNS_CFG.parent / "theme.json"
+
+
+def theme_colors(name):
+    t = dict(THEMES.get(name, THEMES["dark"]))
+    t.update(card=t["surface"], sb=t["side"], sbtext=t["muted"], sbsel=t["hover"], good=t["ok"], bad=t["danger"],
+             tx=t["accent2"])
+    return t
+
+
+T = theme_colors("dark")   # sdílený slovník barev (mění se na místě při přepnutí vzhledu)
+
+
+def load_theme_name():
+    try:
+        n = json.loads(THEME_CFG.read_text()).get("theme", "dark")
+        return n if n in THEMES else "dark"
+    except Exception:  # noqa: BLE001
+        return "dark"
+
+
+def save_theme_name(n):
+    try:
+        THEME_CFG.parent.mkdir(parents=True, exist_ok=True)
+        THEME_CFG.write_text(json.dumps({"theme": n}))
+    except OSError:
+        pass
+
+
+ICONS = {
+    "home": '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
+    "box": '<path d="M12 3 4 7v10l8 4 8-4V7z"/><path d="m4 7 8 4 8-4M12 11v10"/>',
+    "globe": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
+    "net": '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
+    "chart": '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+    "wand": '<path d="m4 20 11-11"/><path d="m14 6 4 4"/><path d="M18 3v3M16.5 4.5h3M6 3.5v2M5 4.5h2M20 14v2M19 15h2"/>',
+    "folder": '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>',
+    "disk": '<rect x="3" y="14" width="18" height="6" rx="2"/><path d="m5 14 2-8a2 2 0 0 1 2-1.5h6a2 2 0 0 1 2 1.5l2 8"/><path d="M7.5 17h.01M11 17h4"/>',
+    "tv": '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    "search": '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+    "refresh": '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20v-4h-4"/>',
+    "trash": '<path d="M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 14h10l1-14"/>',
+    "plus": '<path d="M12 5v14M5 12h14"/>',
+    "save": '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+    "play": '<path d="M7 4.5v15l12-7.5z"/>',
+    "film": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/>',
+    "cup": '<path d="M7 3h10l-1 8a4 4 0 0 1-8 0z"/><path d="M12 15v6M8.5 21h7"/>',
+    "wifi": '<path d="M2.5 9a15 15 0 0 1 19 0M5.5 12.5a10.5 10.5 0 0 1 13 0M8.5 16a6 6 0 0 1 7 0"/><circle cx="12" cy="19.2" r=".9"/>',
+    "zap": '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>',
+    "plug": '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
+    "compass": '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+    "printer": '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/>',
+    "copy": '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>',
+    "x": '<path d="m6 6 12 12M18 6 6 18"/>',
+    "sparkle": '<path d="M12 3c.8 5 2 6.2 7 7-5 .8-6.2 2-7 7-.8-5-2-6.2-7-7 5-.8 6.2-2 7-7z"/>',
+}
+EMOJI_ICON = {"🌐": "globe", "🔍": "search", "🔎": "search", "💾": "save", "💽": "disk", "📦": "box", "🗂": "folder",
+              "🔄": "refresh", "🗑": "trash", "📂": "folder", "📊": "chart", "📺": "tv", "➕": "plus", "✨": "sparkle",
+              "▶": "play", "🎞": "film", "🍷": "cup", "📡": "wifi", "🧪": "zap", "🔌": "plug", "📶": "wifi",
+              "🧭": "compass", "🖨": "printer", "📋": "copy", "🧮": "chart", "📁": "folder", "❌": "x", "🏠": "home",
+              "🖧": "net", "🧙": "wand"}
+APP_ICON_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="bg" x1="0" y1="0" '
+                'x2="1" y2="1"><stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient>'
+                '<linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".30"/>'
+                '<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>'
+                '<rect width="128" height="128" rx="30" fill="url(#bg)"/>'
+                '<path d="M0 30A30 30 0 0 1 30 0H98A30 30 0 0 1 128 30V66H0Z" fill="url(#gl)"/>'
+                '<g stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none">'
+                '<path d="M64 40v22M64 62 34 84M64 62l30 22"/></g>'
+                '<g fill="#fff"><rect x="48" y="20" width="32" height="24" rx="6"/><rect x="18" y="78" width="32" height="24" rx="6"/>'
+                '<rect x="78" y="78" width="32" height="24" rx="6"/></g></svg>')
 
 QSS = """
+* { font-family: "Inter", "Noto Sans", "Cantarell", "DejaVu Sans", sans-serif; }
+QWidget { color: @text@; font-size: 13px; }
 #root, #page, #pagewrap, QStackedWidget, QScrollArea, QScrollArea > QWidget { background: @bg@; }
 QScrollArea { border: none; }
-QLabel { color: @text@; }
-QLabel[role="h1"] { font-size: 22pt; font-weight: 700; }
-QLabel[role="sub"] { color: @muted@; font-size: 10.5pt; padding-bottom: 6px; }
-QLabel[role="big"] { font-size: 17pt; font-weight: 700; }
+QLabel { color: @text@; background: transparent; }
+QLabel[role="h1"] { font-size: 26px; font-weight: 700; }
+QLabel[role="sub"] { color: @muted@; font-size: 13px; padding-bottom: 6px; }
+QLabel[role="big"] { font-size: 22px; font-weight: 700; }
 QLabel[role="muted"] { color: @muted@; }
-QGroupBox { background: @card@; border: 1px solid @border@; border-radius: 14px; margin-top: 0;
-            padding: 14px; color: @text@; }
-QLabel[role="cardtitle"] { color: @accent@; font-size: 11pt; font-weight: 700; background: transparent; }
-QGroupBox::title { subcontrol-origin: margin; left: 16px; padding: 0 8px; color: @accent@; font-size: 11pt; }
-QPushButton { background: @card@; border: 1px solid @border@; border-radius: 9px; padding: 8px 14px; color: @text@; }
-QPushButton:hover { border-color: @accent@; }
+QLabel[role="cardtitle"] { color: @text@; font-size: 15px; font-weight: 600; }
+QGroupBox { background: @surface@; border: 1px solid @border@; border-radius: 14px; margin-top: 0; padding: 14px; }
+QPushButton { background: @surface2@; border: 1px solid @border@; border-radius: 9px; padding: 8px 16px;
+              font-weight: 600; outline: 0; color: @text@; }
+QPushButton:hover { background: @hover@; }
+QPushButton:pressed { background: @border@; }
 QPushButton:disabled { color: @muted@; }
-QPushButton[primary="true"] { background: @accent@; color: white; border: none; font-weight: 600; padding: 10px 18px; }
-QPushButton[primary="true"]:hover { background: @accent2@; }
-QPushButton[danger="true"]:hover { border-color: @bad@; color: @bad@; }
-QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QListWidget, QTableWidget {
-    background: @card@; border: 1px solid @border@; border-radius: 9px; padding: 6px; color: @text@;
-    selection-background-color: @accent@; selection-color: white; }
+QPushButton[primary="true"] { background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 @accent@, stop:1 @accent2@);
+                              color: white; border: none; padding: 9px 18px; }
+QPushButton[primary="true"]:hover { background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 @accent_l@, stop:1 @accent2_l@); }
+QPushButton[primary="true"]:disabled { background: @border@; color: @muted@; }
+QPushButton[danger="true"]:hover { background: @danger@; color: white; border-color: @danger@; }
+QLineEdit, QComboBox, QSpinBox { background: @surface2@; border: 1px solid @border@; border-radius: 8px; padding: 6px 9px;
+                                 selection-background-color: @accent@; selection-color: white; }
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border: 1px solid @accent@; }
+QComboBox::drop-down { border: none; width: 22px; }
+QComboBox::down-arrow { image: url(@arrow_d@); width: 12px; height: 12px; }
+QComboBox QAbstractItemView { background: @surface@; border: 1px solid @border@; selection-background-color: @hover@;
+                              selection-color: @text@; outline: 0; }
+QPlainTextEdit, QListWidget, QTableWidget { background: @surface@; border: 1px solid @border@; border-radius: 10px;
+    padding: 4px; alternate-background-color: @surface2@; selection-background-color: @hover@;
+    selection-color: @text@; outline: 0; }
+QPlainTextEdit { background: @surface2@; }
 QTableWidget { gridline-color: @border@; }
-QHeaderView::section { background: @bg@; border: none; border-bottom: 1px solid @border@; padding: 7px;
-                       color: @muted@; font-weight: 600; }
-QHeaderView { background: @bg@; border: none; }
-QTableCornerButton::section { background: @bg@; border: none; }
-QScrollBar:vertical { background: transparent; width: 12px; margin: 2px; }
-QScrollBar::handle:vertical { background: @border@; border-radius: 5px; min-height: 36px; }
-QScrollBar:horizontal { background: transparent; height: 12px; margin: 2px; }
-QScrollBar::handle:horizontal { background: @border@; border-radius: 5px; min-width: 36px; }
+QTableWidget::item { padding: 5px 2px; }
+QHeaderView::section { background: @surface@; border: none; border-bottom: 1px solid @border@; padding: 8px 6px;
+                       color: @muted@; font-weight: 600; font-size: 12px; }
+QHeaderView { background: @surface@; border: none; }
+QTableCornerButton::section { background: @surface@; border: none; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
+QScrollBar::handle:vertical { background: @border@; border-radius: 4px; min-height: 30px; }
+QScrollBar::handle:vertical:hover { background: @muted@; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
+QScrollBar::handle:horizontal { background: @border@; border-radius: 4px; min-width: 30px; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
-QCheckBox, QRadioButton { spacing: 9px; color: @text@; padding: 2px 0; }
-QProgressBar { border: none; background: @border@; border-radius: 5px; max-height: 10px; text-align: center; }
-QProgressBar::chunk { background: @accent@; border-radius: 5px; }
-QMessageBox, QDialog { background: @bg@; }
-#sidebar { background: @sb@; }
-#sidebar QLabel { color: white; }
-#sidebar QLabel[role="muted"] { color: @sbtext@; }
-#sidebar QPushButton { background: transparent; color: @sbtext@; text-align: left; border: none; border-radius: 11px;
-                       padding: 12px 16px; font-size: 11pt; }
-#sidebar QPushButton:hover { background: @sbsel@; }
-#sidebar QPushButton:checked { background: @accent@; color: white; font-weight: 600; }
-#footer { background: @card@; border-top: 1px solid @border@; }
+QCheckBox, QRadioButton { spacing: 9px; padding: 2px 0; }
+QCheckBox::indicator { width: 16px; height: 16px; border: 2px solid @muted@; border-radius: 5px; background: @surface2@; }
+QCheckBox::indicator:hover { border-color: @accent@; }
+QCheckBox::indicator:checked { background: @accent@; border-color: @accent@; image: url(@check@); }
+QListView::indicator, QTableView::indicator { width: 16px; height: 16px; border: 2px solid @muted@; border-radius: 5px; background: @surface2@; }
+QListView::indicator:checked, QTableView::indicator:checked { background: @accent@; border-color: @accent@; image: url(@check@); }
+QCheckBox::indicator:disabled { border-color: @border@; background: @bg@; }
+QRadioButton::indicator { width: 12px; height: 12px; border: 2px solid @muted@; border-radius: 8px; background: @surface2@; }
+QRadioButton::indicator:hover { border-color: @accent@; }
+QRadioButton::indicator:checked { border: 2px solid @accent@; background: qradialgradient(cx:.5, cy:.5, radius:.5, fx:.5, fy:.5,
+    stop:0 @accent@, stop:.5 @accent@, stop:.58 @surface2@, stop:1 @surface2@); }
+QProgressBar { border: none; background: @border@; border-radius: 4px; max-height: 8px; text-align: center; color: transparent; }
+QProgressBar::chunk { border-radius: 4px; background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 @accent@, stop:1 @accent2@); }
+QMessageBox, QDialog, QWizard, QWizardPage { background: @bg@; }
+QToolTip { background: @surface2@; color: @text@; border: 1px solid @border@; padding: 6px; border-radius: 6px; }
+QMenu { background: @surface@; border: 1px solid @border@; border-radius: 10px; padding: 6px; }
+QMenu::item { padding: 7px 22px 7px 12px; border-radius: 6px; }
+QMenu::item:selected { background: @hover@; }
+#sidebar { background: @side@; border-right: 1px solid @border@; }
+#sidebar QLabel { color: @text@; }
+#sidebar QLabel[role="muted"] { color: @muted@; }
+#sidebar QPushButton { background: transparent; color: @muted@; text-align: left; border: none;
+                       border-left: 3px solid transparent; border-radius: 10px; padding: 10px 14px; font-weight: 600; }
+#sidebar QPushButton:hover { background: @hover@; color: @text@; }
+#sidebar QPushButton:checked { background: @hover@; color: @accent@; border-left: 3px solid @accent@; }
+#footer { background: @surface@; border-top: 1px solid @border@; }
 """
 
 
 def build_qss(t):
+    import tempfile
+    import zlib
+
+    def lighten(c, amt=0.14):
+        h = c.lstrip("#")
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        return "#%02x%02x%02x" % (int(r + (255 - r) * amt), int(g + (255 - g) * amt), int(b + (255 - b) * amt))
+
+    def asset(name, svg):
+        d = Path(tempfile.gettempdir()) / f"netpanel-assets-{os.getuid() if hasattr(os, 'getuid') else 'x'}"
+        d.mkdir(parents=True, exist_ok=True)
+        f = d / f"{Path(name).stem}-{zlib.crc32(svg.encode()):08x}.svg"
+        if not f.exists():
+            f.write_text(svg)
+        return str(f).replace("\\", "/")
+
+    chk = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" '
+           'stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+    arr = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" '
+           f'stroke="{t["muted"]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
     s = QSS
-    for k, v in t.items():
+    extra = dict(accent_l=lighten(t["accent"]), accent2_l=lighten(t["accent2"]), check=asset("check", chk),
+                 arrow_d=asset("arrow", arr))
+    for k, v in {**t, **extra}.items():
         s = s.replace(f"@{k}@", v)
     return s
 
@@ -1968,11 +2097,67 @@ def run_gui():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setDesktopFileName("netpanel")
-    dark = app.palette().color(QPalette.ColorRole.Window).lightness() < 128
-    T = DARK if dark else LIGHT
+    T.clear()
+    T.update(theme_colors(load_theme_name()))
     app.setStyleSheet(build_qss(T))
+    try:
+        from PyQt6.QtCore import QByteArray, QEvent, QObject
+        from PyQt6.QtSvg import QSvgRenderer
+    except ImportError:          # bez QtSvg jen nebudou ikony
+        QSvgRenderer = None
+        from PyQt6.QtCore import QByteArray, QEvent, QObject
+
+    def svg_pixmap(svg, size):
+        pm = QPixmap(size * 2, size * 2)
+        pm.fill(Qt.GlobalColor.transparent)
+        if QSvgRenderer is not None:
+            p = QPainter(pm)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            QSvgRenderer(QByteArray(svg.encode())).render(p)
+            p.end()
+        pm.setDevicePixelRatio(2)
+        return pm
+
+    def ic_pixmap(name, color, size=20, stroke=1.8):
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%s" stroke-width="%s" '
+               'stroke-linecap="round" stroke-linejoin="round">%s</svg>' % (color, stroke, ICONS.get(name, ICONS["globe"])))
+        return svg_pixmap(svg, size)
+
+    def ic_icon(name, color, size=20):
+        i = QIcon()
+        i.addPixmap(ic_pixmap(name, color, size))
+        return i
+
+    EMOJI_RE = re.compile("^(" + "|".join(re.escape(k) for k in EMOJI_ICON) + r")\ufe0f?\s*")
+
+    def split_emoji(text):
+        m = EMOJI_RE.match(text)
+        return (EMOJI_ICON[m.group(1)], text[m.end():]) if m else (None, text)
+
+    def paint_btn_icon(b):
+        n = b.property("icname")
+        if n and b.property("navicon") is None:
+            col = "#ffffff" if b.property("primary") else (T["accent"] if b.property("navicon") is None else
+                                                          (T["accent"] if b.isChecked() else T["muted"]))
+            b.setIcon(ic_icon(n, col))
+            b.setIconSize(QSize(18, 18))
+
+    class Polisher(QObject):
+        """Při prvním zobrazení nahradí emoji na začátku popisku tlačítka ikonou ve stylu aplikace."""
+
+        def eventFilter(self, obj, ev):
+            if ev.type() == QEvent.Type.Polish and isinstance(obj, QPushButton) and obj.property("icname") is None:
+                n, rest = split_emoji(obj.text())
+                if n:
+                    obj.setProperty("icname", n)
+                    obj.setText(rest)
+                    paint_btn_icon(obj)
+            return False
+
+    polisher = Polisher()
+    app.installEventFilter(polisher)
     f0 = app.font()
-    f0.setPointSizeF(max(f0.pointSizeF(), 10.5))
+    f0.setPointSizeF(max(f0.pointSizeF(), 10))
     app.setFont(f0)
 
     # ---------------------------------------------------------- pomocné funkce ----
@@ -2162,7 +2347,7 @@ def run_gui():
         box = QGroupBox()
         lay = QVBoxLayout(box)
         lay.setSpacing(8)
-        lay.addWidget(label(title, "cardtitle", True))
+        lay.addWidget(label(split_emoji(title)[1], "cardtitle", True))
         return box, lay
 
     def mk_btn(text, fn, main=False, danger=False):
@@ -2179,17 +2364,8 @@ def run_gui():
         pm.fill(Qt.GlobalColor.transparent)
         p = QPainter(pm)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        g = QLinearGradient(0, 0, size, size)
-        g.setColorAt(0, QColor("#51a2da"))
-        g.setColorAt(1, QColor("#294172"))
-        p.setBrush(QBrush(g))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.drawRoundedRect(QRectF(size * 0.03, size * 0.03, size * 0.94, size * 0.94), size * 0.22, size * 0.22)
-        p.setPen(QColor("white"))
-        f = QFont()
-        f.setPixelSize(int(size * 0.58))
-        p.setFont(f)
-        p.drawText(QRectF(0, 0, size, size), Qt.AlignmentFlag.AlignCenter, "🌐")
+        if QSvgRenderer is not None:
+            QSvgRenderer(QByteArray(APP_ICON_SVG.encode())).render(p)
         p.end()
         return pm
 
@@ -3761,7 +3937,7 @@ def run_gui():
             def initializePage(self):
                 self.list.clear()
                 self.ok = False
-                self.status.setText("🔍 Hledám složky na serveru …")
+                self.status.setText("Hledám složky na serveru …")
                 server, (u, p) = self.wz.server.text().strip(), self.wz.creds()
 
                 def job():
@@ -4000,15 +4176,30 @@ def run_gui():
             sl = QVBoxLayout(sb)
             sl.setContentsMargins(14, 22, 14, 14)
             sl.setSpacing(4)
-            logo = QLabel("🌐  NetPanel")
+            brand = QHBoxLayout()
+            self.logo_icon = QLabel()
+            self.logo_icon.setPixmap(svg_pixmap(APP_ICON_SVG, 38))
+            self.logo_icon.setFixedSize(40, 40)
+            brand.addWidget(self.logo_icon)
+            bw = QWidget()
+            self.brand_txt = bw
+            bcol = QVBoxLayout(bw)
+            bcol.setContentsMargins(0, 0, 0, 0)
+            bcol.setSpacing(0)
+            logo = QLabel("NetPanel")
             self.logo = logo
-            logo.setStyleSheet("font-size: 18pt; font-weight: 700; padding: 0 6px 2px 6px;")
-            sl.addWidget(logo)
+            logo.setStyleSheet("font-size: 18px; font-weight: 700; letter-spacing: .3px;")
+            bcol.addWidget(logo)
             sub = QLabel(fedora_version_str())
             self.sub = sub
             sub.setProperty("role", "muted")
-            sub.setContentsMargins(8, 0, 0, 16)
-            sl.addWidget(sub)
+            sub.setStyleSheet("font-size: 11px;")
+            bcol.addWidget(sub)
+            brand.addSpacing(6)
+            brand.addWidget(bw)
+            brand.addStretch()
+            sl.addLayout(brand)
+            sl.addSpacing(14)
             self.nav = QButtonGroup(self)
             self.nav.setExclusive(True)
             self.stack = QStackedWidget()
@@ -4027,27 +4218,37 @@ def run_gui():
             primary(self.fstab.save_btn)
             primary(self.samba.apply_btn)
             for key, icon, name, title, subtitle, w in (
-                    ("dash", "🏠", "Přehled", "Přehled", "Stav sítě, disků, softwaru a sdílení na jednom místě.", self.dash),
-                    ("sw", "📦", "Software", "Software a ovladače",
+                    ("dash", "home", "Přehled", "Přehled", "Stav sítě, disků, softwaru a sdílení na jednom místě.", self.dash),
+                    ("sw", "box", "Software", "Software a ovladače",
                      "Zaškrtni, co chceš, a klikni na Nainstalovat. Aplikace udělá zbytek (jednou zadáš heslo).", self.sw),
-                    ("net", "🌐", "Síť", "Síť a internet", "Wi-Fi, kabel, DNS a test připojení.", self.net),
-                    ("devices", "🖧", "Zařízení v síti", "Zařízení v síti",
+                    ("net", "globe", "Síť", "Síť a internet", "Wi-Fi, kabel, DNS a test připojení.", self.net),
+                    ("devices", "net", "Zařízení v síti", "Zařízení v síti",
                      "Routery, přístupové body, tiskárny a další počítače – včetně přístupu k nim.", self.devices),
-                    ("stats", "📊", "Statistiky", "Statistiky sítě", "Aktuální rychlost a objem přenesených dat.", self.stats),
-                    ("wiz", "🧙", "Průvodce", "Průvodce: složky a disky",
+                    ("stats", "chart", "Statistiky", "Statistiky sítě", "Aktuální rychlost a objem přenesených dat.", self.stats),
+                    ("wiz", "wand", "Průvodce", "Průvodce: složky a disky",
                      "Jednoduše, krok za krokem. Stačí odpovídat na otázky.", self.wiz),
-                    ("samba", "🗂", "Sdílení – pokročilé", "Sdílené složky (Samba) – pokročilé",
+                    ("samba", "folder", "Sdílení – pokročilé", "Sdílené složky (Samba) – pokročilé",
                      "Připoj složky z NASu a sdílej složky z tohoto počítače.", self.samba),
-                    ("fstab", "💽", "Disky – pokročilé", "Disky a připojení při startu (fstab) – pokročilé",
+                    ("fstab", "disk", "Disky – pokročilé", "Disky a připojení při startu (fstab) – pokročilé",
                      "Které disky a síťové složky se připojí při startu systému.", self.fstab),
-                    ("dlna", "📺", "DLNA / TV", "DLNA – média pro televizi a přehrávače",
+                    ("dlna", "tv", "DLNA / TV", "DLNA – média pro televizi a přehrávače",
                      "Pusť si filmy a hudbu z počítače na TV a telefonu.", self.dlna)):
-                self.add_page(sl, key, f"{icon}   {name}", title, subtitle, w)
+                self.add_page(sl, key, (icon, name), title, subtitle, w)
             sl.addStretch()
-            ver = QLabel("NetPanel 1.2.0")
+            self.theme_lbl = QLabel("Vzhled")
+            self.theme_lbl.setProperty("role", "muted")
+            self.theme_lbl.setStyleSheet("font-size: 11px;")
+            sl.addWidget(self.theme_lbl)
+            self.theme_cb = QComboBox()
+            for k_, n_ in THEME_NAMES.items():
+                self.theme_cb.addItem(n_, k_)
+            self.theme_cb.setCurrentIndex(max(0, self.theme_cb.findData(load_theme_name())))
+            self.theme_cb.currentIndexChanged.connect(self.change_theme)
+            sl.addWidget(self.theme_cb)
+            ver = QLabel("v2.0.0")
             self.ver = ver
             ver.setProperty("role", "muted")
-            ver.setContentsMargins(8, 0, 0, 0)
+            ver.setStyleSheet("font-size: 11px;")
             sl.addWidget(ver)
             root.addWidget(sb)
 
@@ -4081,6 +4282,7 @@ def run_gui():
             for t in self.findChildren((QTableWidget, QListWidget, QPlainTextEdit)):
                 t.setSizePolicy(QSizePolicy.Policy.Ignored, t.sizePolicy().verticalPolicy())
             self.show_key("dash")
+            self.refresh_icons()
 
         def resizeEvent(self, e):
             super().resizeEvent(e)
@@ -4089,17 +4291,33 @@ def run_gui():
             if compact != self.compact:
                 self.compact = compact
                 self.sb.setFixedWidth(64 if compact else 240)
-                for wd in (self.logo, self.sub, self.ver):
+                for wd in (self.brand_txt, self.ver, self.theme_lbl, self.theme_cb):
                     wd.setVisible(not compact)
                 for key, (idx, btn, widget) in self.keys.items():
-                    full = btn.property("full") or btn.text()
-                    btn.setProperty("full", full)
-                    btn.setText(full.split()[0] if compact else full)
-                    btn.setStyleSheet("padding-left:0; text-align:center;" if compact else "")
+                    btn.setText("" if compact else btn.property("full"))
+                    btn.setStyleSheet("padding-left:0; padding-right:0; text-align:center;" if compact else "")
+                    btn.setToolTip(btn.property("full"))
             m = 12 if w < 700 else 30
             for v in getattr(self, "wraps", []):
                 v.setContentsMargins(m, 18 if w < 700 else 26, m, 10)
             self.dash.reflow(w < 1050)
+
+        def change_theme(self):
+            k = self.theme_cb.currentData()
+            save_theme_name(k)
+            T.clear()
+            T.update(theme_colors(k))
+            QApplication.instance().setStyleSheet(build_qss(T))
+            self.refresh_icons()
+            if hasattr(self, "dash"):
+                self.dash.refresh()
+            self.update()
+
+        def refresh_icons(self):
+            for b in self.findChildren(QPushButton):
+                paint_btn_icon(b)
+            for key, (idx, btn, widget) in self.keys.items():
+                btn.setIcon(ic_icon(btn.property("icname"), btn.property("iccolor"), 20))
 
         def add_page(self, sl, key, text, title, subtitle, widget):
             widget.setObjectName("page")
@@ -4118,12 +4336,20 @@ def run_gui():
             sc.setWidget(widget)
             v.addWidget(sc, 1)
             idx = self.stack.addWidget(wrap)
-            btn = QPushButton(text)
+            ic_name, name = text
+            btn = QPushButton("  " + name)
+            btn.setProperty("full", "  " + name)
+            btn.setProperty("icname", ic_name)
+            btn.setProperty("navicon", True)
             btn.setCheckable(True)
+            btn.setIconSize(QSize(20, 20))
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setProperty("iccolor", NAV_COLORS.get(key, "#14b8a6"))
+            btn.setIcon(ic_icon(ic_name, btn.property("iccolor"), 20))
             btn.clicked.connect(lambda _=False, k=key: self.show_key(k))
             self.nav.addButton(btn)
             sl.addWidget(btn)
-            btn.setToolTip(text.split(None, 1)[-1])
+            btn.setToolTip(name)
             self.keys[key] = (idx, btn, widget)
             self.index[widget] = key
 

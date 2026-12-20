@@ -8,7 +8,7 @@ Podporuje **Fedoru, Debian/Ubuntu/Mint, Arch/Manjaro a openSUSE**.
 - **Sdílené složky a disky:** Samba klient i server, editor fstab
 - **DLNA / TV:** minidlna server
 - **Software:** doplňkové repozitáře (RPM Fusion / non‑free / multilib / Packman), Flathub, Steam, Insync, aktuální Mesa + VA‑API, plný ffmpeg, Wine, Paint.NET (automatické stažení)
-- Responzivní okno, světlý i tmavý motiv
+- Moderní vzhled sdílený s ostatními aplikacemi (Čistič, Strážce): motivy Tmavý, Světlý a Mušle, SVG ikony, responzivní okno
 
 ## Instalace
 
